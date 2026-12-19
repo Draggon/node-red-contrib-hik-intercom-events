@@ -1,0 +1,17 @@
+{
+  "name": "node-red-contrib-hik-intercom-events",
+  "version": "0.1.0",
+  "description": "Live ISAPI alertStream events (valid PIN, door, call...) from Hikvision video intercoms such as DS-KV6124-WBE1",
+  "keywords": ["node-red", "hikvision", "isapi", "intercom", "doorbell"],
+  "license": "MIT",
+  "author": "Michal M",
+  "repository": { "type": "git", "url": "git+https://github.com/Draggon/node-red-contrib-hik-intercom-events.git" },
+  "engines": { "node": ">=14" },
+  "files": ["nodes", "lib", "README.md"],
+  "node-red": {
+    "nodes": {
+      "hik-intercom-server": "nodes/hik-intercom-server.js",
+      "hik-intercom-events": "nodes/hik-intercom-events.js"
+    }
+  }
+}

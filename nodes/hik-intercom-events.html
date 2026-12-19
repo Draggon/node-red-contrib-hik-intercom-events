@@ -1,0 +1,32 @@
+<script type="text/javascript">
+RED.nodes.registerType('hik-intercom-events', {
+  category: 'network',
+  color: '#E2D96E',
+  defaults: {
+    name: { value: '' },
+    server: { value: '', type: 'hik-intercom-server', required: true },
+    ignoreKeepalive: { value: true },
+  },
+  inputs: 0,
+  outputs: 2,
+  outputLabels: ['all live events', 'valid PIN'],
+  icon: 'bridge.svg',
+  label: function () { return this.name || 'Hik intercom events'; },
+});
+</script>
+
+<script type="text/html" data-template-name="hik-intercom-events">
+  <div class="form-row"><label>Name</label><input type="text" id="node-input-name"></div>
+  <div class="form-row"><label>Intercom</label><input type="text" id="node-input-server"></div>
+  <div class="form-row"><label>Ignore keep-alive</label><input type="checkbox" id="node-input-ignoreKeepalive" style="width:auto"></div>
+</script>
+
+<script type="text/html" data-help-name="hik-intercom-events">
+  <p>Receives live events from a Hikvision video intercom via ISAPI <code>alertStream</code>.</p>
+  <h3>Outputs</h3>
+  <ol class="node-ports">
+    <li>All live events. <code>msg.payload.action</code> is decoded (e.g. <code>validPin</code>), with <code>majorEventType</code>, <code>subEventType</code> and <code>raw</code>.</li>
+    <li>Only valid PIN entries (major 5 / sub 181).</li>
+  </ol>
+  <p>Unknown codes come out as <code>unknown_MAJOR_SUB</code>; add names in <code>lib/codes.js</code>.</p>
+</script>

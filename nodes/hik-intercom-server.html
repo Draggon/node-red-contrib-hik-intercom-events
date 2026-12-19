@@ -1,0 +1,25 @@
+<script type="text/javascript">
+RED.nodes.registerType('hik-intercom-server', {
+  category: 'config',
+  defaults: {
+    name: { value: '' },
+    host: { value: '', required: true },
+    port: { value: 80, validate: RED.validators.number() },
+    https: { value: false },
+    maxAgeSec: { value: 60, validate: RED.validators.number() },
+  },
+  credentials: { user: { type: 'text' }, password: { type: 'password' } },
+  label: function () { return this.name || this.host || 'Hikvision intercom'; },
+});
+</script>
+
+<script type="text/html" data-template-name="hik-intercom-server">
+  <div class="form-row"><label>Name</label><input type="text" id="node-config-input-name"></div>
+  <div class="form-row"><label>Host / IP</label><input type="text" id="node-config-input-host"></div>
+  <div class="form-row"><label>Port</label><input type="text" id="node-config-input-port"></div>
+  <div class="form-row"><label>HTTPS</label><input type="checkbox" id="node-config-input-https" style="width:auto"></div>
+  <div class="form-row"><label>User</label><input type="text" id="node-config-input-user"></div>
+  <div class="form-row"><label>Password</label><input type="password" id="node-config-input-password"></div>
+  <div class="form-row"><label>Max event age (s)</label><input type="text" id="node-config-input-maxAgeSec"></div>
+  <div class="form-tips">Events older than "max event age" are dropped (the device replays its stored log on connect). 0 = no filter.</div>
+</script>
