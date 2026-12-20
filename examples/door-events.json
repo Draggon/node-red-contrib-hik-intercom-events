@@ -1,0 +1,76 @@
+[
+  {
+    "id": "ex_tab",
+    "type": "tab",
+    "label": "Hik intercom events",
+    "disabled": false,
+    "info": "Import, open the 'Hik intercom events' node's server, set host/user/password, press Test connection, then Deploy.\nPIN entries go to the second debug node; every event goes to the first."
+  },
+  {
+    "id": "ex_server",
+    "type": "hik-intercom-server",
+    "name": "Doorbell",
+    "host": "192.168.0.21",
+    "port": "80",
+    "https": false,
+    "maxAgeSec": "60",
+    "disabled": false,
+    "logLevel": "warn"
+  },
+  {
+    "id": "ex_events",
+    "type": "hik-intercom-events",
+    "z": "ex_tab",
+    "name": "",
+    "server": "ex_server",
+    "ignoreKeepalive": true,
+    "x": 190,
+    "y": 120,
+    "wires": [["ex_all", "ex_switch"]]
+  },
+  {
+    "id": "ex_all",
+    "type": "debug",
+    "z": "ex_tab",
+    "name": "all events",
+    "active": true,
+    "tosidebar": true,
+    "console": false,
+    "tostatus": false,
+    "complete": "payload",
+    "targetType": "msg",
+    "x": 410,
+    "y": 80,
+    "wires": []
+  },
+  {
+    "id": "ex_switch",
+    "type": "switch",
+    "z": "ex_tab",
+    "name": "valid PIN?",
+    "property": "payload.action",
+    "propertyType": "msg",
+    "rules": [{ "t": "eq", "v": "validPin", "vt": "str" }],
+    "checkall": "true",
+    "repair": false,
+    "outputs": 1,
+    "x": 410,
+    "y": 160,
+    "wires": [["ex_pin"]]
+  },
+  {
+    "id": "ex_pin",
+    "type": "debug",
+    "z": "ex_tab",
+    "name": "valid PIN",
+    "active": true,
+    "tosidebar": true,
+    "console": false,
+    "tostatus": true,
+    "complete": "payload.label",
+    "targetType": "msg",
+    "x": 610,
+    "y": 160,
+    "wires": []
+  }
+]

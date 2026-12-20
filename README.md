@@ -12,10 +12,13 @@ npm install github:Draggon/node-red-contrib-hik-intercom-events
 
 Restart Node-RED, add **Hik intercom events**, configure host/user/password.
 
-## Outputs
+## Output
 
-1. All live events (`msg.payload.action`, `majorEventType`, `subEventType`, `raw`).
-2. Valid PIN only (major 5 / sub 181).
+One message per live event: `msg.topic` / `msg.payload.action` (e.g. `validPin`), `label` (device text),
+`majorEventType`, `subEventType`, `raw`. Use a **switch** node on `msg.payload.action` to react to one kind of event.
+
+The server config has a **Log level** (off, error, warn, info, debug), a **Disabled** switch and a **Test connection** button.
+The device accepts only one event-stream client; the button on the node disconnects/reconnects it without a redeploy.
 
 The device replays its stored log on connect; events older than "max event age" (default 60 s) are dropped.
 Unknown codes appear as `unknown_MAJOR_SUB` - name them in `lib/codes.js`.

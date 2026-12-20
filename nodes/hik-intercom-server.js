@@ -1,6 +1,7 @@
 const { EventEmitter } = require('events');
 const { HikEvents } = require('../lib/hik-events');
 const { testConnection } = require('../lib/device-test');
+const { createLogger } = require('../lib/logger');
 
 module.exports = function (RED) {
   function HikServer(config) {
@@ -12,6 +13,17 @@ module.exports = function (RED) {
     node.maxAgeSec = config.maxAgeSec === '' || config.maxAgeSec === undefined ? 60 : parseInt(config.maxAgeSec, 10);
     node.enabled = !config.disabled;
 
+    // Leveled logging (off < error < warn < info < debug). Info and debug lines go to the
+    // Node-RED console via node.log, so they are visible whatever Node-RED's own log level is.
+    // Errors and warnings also show in the Debug sidebar. Credentials are never logged.
+    node.logger = createLogger(config.logLevel || 'warn', (level, msg) => {
+      if (level === 'error') node.error(msg);
+      else if (level === 'warn') node.warn(msg);
+      else node.log(`[${level}] ${msg}`);
+    });
+    node.logger.info(`configured for ${node.host}:${node.port}${node.https ? ' (https)' : ''}, ` +
+      `log level ${node.logger.level}, ${node.enabled ? 'enabled' : 'DISABLED (will not connect)'}`);
+
     // The device allows only ONE alertStream subscriber, so this config node owns
     // the single connection and fans events out to all event nodes using it.
     const bus = new EventEmitter();
@@ -19,38 +31,46 @@ module.exports = function (RED) {
     let hik = null;
     node.state = node.enabled ? 'disconnected' : 'disabled';
 
-    const setState = (s) => { node.state = s; bus.emit('state', s); };
+    const setState = (s) => {
+      if (s !== node.state) node.logger.debug(`state ${node.state} -> ${s}`);
+      node.state = s; bus.emit('state', s);
+    };
 
     function open() {
       if (hik || !node.enabled) return;
+      node.logger.info(`opening event stream to ${node.host}:${node.port}`);
       hik = new HikEvents({
         host: node.host, port: node.port, https: node.https,
         user: node.credentials.user, password: node.credentials.password,
-        maxAgeSec: node.maxAgeSec,
+        maxAgeSec: node.maxAgeSec, logger: node.logger,
       });
       hik.on('connected', () => setState('connected'));
       hik.on('disconnected', () => setState('disconnected'));
-      hik.on('error', (e) => node.warn(e.message));
       hik.on('event', (e) => bus.emit('event', e));
       hik.start();
     }
-    function close() { if (hik) { hik.stop(); hik = null; } }
+    function close() {
+      if (hik) { node.logger.info('closing event stream'); hik.stop(); hik = null; }
+    }
 
     node.subscribe = (onEvent, onState) => {
       bus.on('event', onEvent);
       bus.on('state', onState);
+      node.logger.debug(`event node subscribed (${bus.listenerCount('event')} total)`);
       open();
       onState(node.state);
     };
     node.unsubscribe = (onEvent, onState) => {
       bus.removeListener('event', onEvent);
       bus.removeListener('state', onState);
+      node.logger.debug(`event node unsubscribed (${bus.listenerCount('event')} left)`);
       if (bus.listenerCount('event') === 0) { close(); if (node.enabled) node.state = 'disconnected'; }
     };
     // Runtime on/off without redeploy (button on the event node). Frees the device's
     // single stream slot so that another client (e.g. a PC) can connect.
     node.setEnabled = (on) => {
       node.enabled = !!on;
+      node.logger.info(node.enabled ? 'enabled from the editor button: connecting' : 'disabled from the editor button: disconnecting');
       if (node.enabled) { setState('disconnected'); if (bus.listenerCount('event') > 0) open(); }
       else { close(); setState('disabled'); }
       return node.enabled;
@@ -73,8 +93,11 @@ module.exports = function (RED) {
         password = saved.password;
         if (!user) user = saved.user;
       }
-      res.json(await testConnection({ host: b.host, port: b.port, https: b.https, user, password }));
+      const r = await testConnection({ host: b.host, port: b.port, https: b.https, user, password });
+      RED.log.info(`[hik-intercom] test connection to ${b.host}:${b.port || 80} as "${user || ''}": ${r.ok ? 'ok' : 'failed - ' + r.error}`);
+      res.json(r);
     } catch (e) {
+      RED.log.warn(`[hik-intercom] test connection crashed: ${e.message}`);
       res.json({ ok: false, error: e.message });
     }
   });
