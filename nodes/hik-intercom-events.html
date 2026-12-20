@@ -36,6 +36,7 @@ RED.nodes.registerType('hik-intercom-events', {
   <p>Receives live events from a Hikvision video intercom via ISAPI <code>alertStream</code>.</p>
   <h3>Output</h3>
   <p>One message per live event. <code>msg.topic</code> and <code>msg.payload.action</code> hold the decoded name (e.g. <code>validPin</code>), <code>msg.payload.label</code> the device's own text (e.g. "Authenticated via PIN"), plus <code>majorEventType</code>, <code>subEventType</code> and <code>raw</code>. To react to one kind of event, add a <b>switch</b> node on <code>msg.payload.action</code>.</p>
+  <p>The live stream does not carry PIN, card or door-contact events, so with <b>Read event log</b> ticked on the server node they are taken from the device's log and arrive about 1 s late (events the stream also reported arrive twice, once from each source), marked <code>msg.payload.source = "log"</code>, with <code>name</code>, <code>employeeNo</code>, <code>cardNo</code> and <code>doorNo</code>. Live events have <code>source = "stream"</code>.</p>
   <h3>Calls</h3>
   <p>With "Detect calls" on in the server config, the output also carries call events (<code>msg.payload.source = "callStatus"</code>): <code>ring</code> (someone pressed the call button), <code>callAnswered</code>, <code>callEnded</code> and <code>callMissed</code> (it rang but nobody answered). <code>msg.payload.state</code> is the new status and <code>previous</code> the old one.</p>
   <h3>Input: commands</h3>

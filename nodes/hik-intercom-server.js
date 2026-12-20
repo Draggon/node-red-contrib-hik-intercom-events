@@ -3,6 +3,7 @@ const { HikEvents } = require('../lib/hik-events');
 const { testConnection } = require('../lib/device-test');
 const { createLogger } = require('../lib/logger');
 const commands = require('../lib/commands');
+const { LogReader } = require('../lib/acs-log');
 
 module.exports = function (RED) {
   function HikServer(config) {
@@ -17,6 +18,9 @@ module.exports = function (RED) {
     node.enabled = config.disabled === true ? false : (config.enabled !== undefined ? !!config.enabled : true);
     node.detectCalls = config.detectCalls === undefined ? true : !!config.detectCalls;
     node.callPollMs = Math.max(300, parseInt(config.callPollMs, 10) || 1000);
+    node.readLog = config.readLog === undefined ? true : !!config.readLog;
+    node.logAfterEvent = !!config.logAfterEvent;
+    node.logPollMs =Math.max(1000, parseInt(config.logPollMs, 10) || 3000);
 
     // Leveled logging (off < error < warn < info < debug). Info and debug lines go to the
     // Node-RED console via node.log, so they are visible whatever Node-RED's own log level is.
@@ -94,8 +98,23 @@ module.exports = function (RED) {
       if (action) bus.emit('call', { action, label: CALL_LABEL[action], status, previous: prev, time: new Date().toISOString() });
     }
 
+    // ---- event log reading: the stream only pushes some events (not PIN / card / wrong PIN / door contact),
+    // the rest is in the device's log, which is searched read-only and merged into the same output.
+    let logReader = null;
+    function startLogReader() {
+      if (logReader || !node.enabled || !node.readLog) return;
+      logReader = new LogReader({ o: connInfo(), logger: node.logger, intervalMs: node.logPollMs, afterEventOnly: node.logAfterEvent, onEvent: (e) => bus.emit('event', e) });
+      logReader.start();
+    }
+    function stopLogReader() {
+      if (!logReader) return;
+      logReader.stop(); logReader = null;
+      node.logger.debug('event log reading stopped');
+    }
+
     function open() {
       startPolling();
+      startLogReader();
       if (hik || !node.enabled) return;
       node.logger.info(`opening event stream to ${node.host}:${node.port}`);
       hik = new HikEvents({
@@ -105,11 +124,12 @@ module.exports = function (RED) {
       });
       hik.on('connected', () => setState('connected'));
       hik.on('disconnected', () => setState('disconnected'));
-      hik.on('event', (e) => bus.emit('event', e));
+      hik.on('event', (e) => { bus.emit('event', e); if (logReader) logReader.noteStream(e); });
       hik.start();
     }
     function close() {
       stopPolling();
+      stopLogReader();
       if (hik) { node.logger.info('closing event stream'); hik.stop(); hik = null; }
     }
 

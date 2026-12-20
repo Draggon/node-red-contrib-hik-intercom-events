@@ -17,6 +17,18 @@ Restart Node-RED, add **Hik intercom events**, configure host/user/password.
 One message per live event: `msg.topic` / `msg.payload.action` (e.g. `validPin`), `label` (device text),
 `majorEventType`, `subEventType`, `raw`. Use a **switch** node on `msg.payload.action` to react to one kind of event.
 
+## Events from the device log (PIN, card, door contact...)
+
+The live stream of the DS-KV6124 only pushes some events (door lock open, door alarms). PIN, card, wrong-PIN,
+door-contact, door-closed and unlocking-record events exist only in the device's event log. With **Read event log**
+ticked (default) the node searches that log read-only (`POST /ISAPI/AccessControl/AcsEvent`) every 3 s and sends the
+log entries to the same output, each once, marked `msg.payload.source = "log"` (live ones have `"stream"`). Nothing is
+filtered out: an event the stream also reported (e.g. door lock open) arrives twice, once as `stream` and once as `log`.
+Log events add `name`, `employeeNo`, `cardNo` and `doorNo` (e.g. `validPin` with `name: "Annke"`) and arrive about 1 s
+after the event. Tick **Only after event** to check the log only after a live stream event (at once and 3 s later)
+instead of every 3 s; events the stream never reports (wrong PIN, unknown card) then appear only when a later live
+event triggers a check.
+
 ## Calls (ring detection)
 
 The call button is a SIP call that the event stream does not report, so the server config polls

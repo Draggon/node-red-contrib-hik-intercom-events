@@ -33,8 +33,16 @@ module.exports = function (RED) {
       const msg = {
         topic: action,
         payload: { action, label, device: srv.name || srv.host, eventType: e.type, state: e.state,
-                   channel: e.channel, time: e.time, majorEventType: major, subEventType: sub, raw: e.raw },
+                   channel: e.channel, time: e.time, majorEventType: major, subEventType: sub,
+                   source: e.source || 'stream', raw: e.raw },
       };
+      // who it was (the device log knows; the live stream does not): name / employee id / card / door
+      if (ace) {
+        if (ace.name) msg.payload.name = ace.name;
+        if (ace.employeeNoString) msg.payload.employeeNo = ace.employeeNoString;
+        if (ace.cardNo) msg.payload.cardNo = ace.cardNo;
+        if (ace.doorNo !== undefined) msg.payload.doorNo = ace.doorNo;
+      }
       log.debug(`sending "${action}" to the output`);
       node.send(msg);
     };
