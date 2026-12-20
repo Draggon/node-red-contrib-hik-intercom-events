@@ -27,7 +27,7 @@ Opening a door is a physical action: wire this input only to flows you trust.
 ISAPI calls: `PUT /ISAPI/VideoIntercom/remoteOpenDoor` (fallback `PUT /ISAPI/AccessControl/RemoteControl/door/N`);
 `DELETE /ISAPI/VideoIntercom/ring`, then `PUT /ISAPI/VideoIntercom/callSignal?format=json` with `hangUp` and `reject`.
 
-The server config has a **Log level** (off, error, warn, info, debug), a **Disabled** switch and a **Test connection** button.
+The server config has a **Log level** (off, error, warn, info, debug), an **Enabled** switch and a **Test connection** button.
 The device accepts only one event-stream client; the button on the node disconnects/reconnects it without a redeploy.
 
 The device replays its stored log on connect; events older than "max event age" (default 60 s) are dropped.

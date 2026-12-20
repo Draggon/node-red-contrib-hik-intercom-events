@@ -12,7 +12,9 @@ module.exports = function (RED) {
     node.port = parseInt(config.port, 10) || 80;
     node.https = !!config.https;
     node.maxAgeSec = config.maxAgeSec === '' || config.maxAgeSec === undefined ? 60 : parseInt(config.maxAgeSec, 10);
-    node.enabled = !config.disabled;
+    // 'enabled' is the checkbox. 'disabled' is the legacy flag of flows saved before 0.2.1: while it is
+    // still true the node stays disabled (the editor fills 'enabled' with its default, so it can't win).
+    node.enabled = config.disabled === true ? false : (config.enabled !== undefined ? !!config.enabled : true);
 
     // Leveled logging (off < error < warn < info < debug). Info and debug lines go to the
     // Node-RED console via node.log, so they are visible whatever Node-RED's own log level is.

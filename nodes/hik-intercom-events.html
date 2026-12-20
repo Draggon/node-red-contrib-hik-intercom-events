@@ -41,6 +41,6 @@ RED.nodes.registerType('hik-intercom-events', {
   <p>The result comes out of the same output: <code>msg.topic</code> and <code>msg.payload.action</code> are <code>openDoor</code> or <code>hangUp</code>, <code>msg.payload.command</code> is <code>true</code>, <code>msg.payload.ok</code> is <code>true</code>/<code>false</code> and <code>msg.payload.error</code> explains a failure. Filter on <code>msg.payload.command</code> to separate results from events.</p>
   <p><b>Security:</b> opening a door is a physical action. Only wire this input to flows you trust.</p>
   <h3>Connect / disconnect</h3>
-  <p>The device accepts only <b>one</b> event-stream client. Click the button on the left edge of the node to disconnect (status "disabled") so another client, for example your PC, can connect. Click again to reconnect. No redeploy is needed. Tick "Disabled" in the server config to stay disconnected after a deploy or restart.</p>
+  <p>The device accepts only <b>one</b> event-stream client. Click the button on the left edge of the node to disconnect (status "disabled") so another client, for example your PC, can connect. Click again to reconnect. No redeploy is needed. Untick "Enabled" in the server config to stay disconnected after a deploy or restart.</p>
   <p>Unknown codes come out as <code>unknown_MAJOR_SUB</code>; add names in <code>lib/codes.js</code>.</p>
 </script>

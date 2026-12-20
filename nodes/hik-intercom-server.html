@@ -7,13 +7,18 @@ RED.nodes.registerType('hik-intercom-server', {
     port: { value: 80, validate: RED.validators.number() },
     https: { value: false },
     maxAgeSec: { value: 60, validate: RED.validators.number() },
-    disabled: { value: false },
+    enabled: { value: true },
+    disabled: { value: false }, // legacy (flows saved before 0.2.1): kept so an old disabled node stays disabled until saved
     logLevel: { value: 'warn' },
   },
   credentials: { user: { type: 'text' }, password: { type: 'password' } },
-  label: function () { return (this.name || this.host || 'Hikvision intercom') + (this.disabled ? ' (disabled)' : ''); },
+  label: function () {
+    var off = this.disabled === true || this.enabled === false;
+    return (this.name || this.host || 'Hikvision intercom') + (off ? ' (disabled)' : '');
+  },
   oneditprepare: function () {
     var node = this;
+    if (node.disabled === true) $('#node-config-input-enabled').prop('checked', false);
     $('#hik-test-btn').on('click', function () {
       var $res = $('#hik-test-result').css('color', '').text('Testing...');
       var $btn = $(this).prop('disabled', true);
@@ -38,6 +43,9 @@ RED.nodes.registerType('hik-intercom-server', {
       }).always(function () { $btn.prop('disabled', false); });
     });
   },
+  oneditsave: function () {
+    this.disabled = false; // saving the dialog settles the old flag: the Enabled checkbox decides from now on
+  },
 });
 </script>
 
@@ -57,14 +65,14 @@ RED.nodes.registerType('hik-intercom-server', {
       <option value="debug">Debug</option>
     </select>
   </div>
-  <div class="form-row"><label for="node-config-input-disabled">Disabled</label><input type="checkbox" id="node-config-input-disabled" style="display:inline-block; width:auto; vertical-align:top; margin-top:8px"></div>
+  <div class="form-row"><label for="node-config-input-enabled">Enabled</label><input type="checkbox" id="node-config-input-enabled" style="display:inline-block; width:auto; vertical-align:top; margin-top:8px"></div>
   <div class="form-row">
     <label>&nbsp;</label><button type="button" id="hik-test-btn" class="red-ui-button">Test connection</button>
   </div>
   <div class="form-row" id="hik-test-result" style="margin-left:100px; width:auto; word-break:break-word"></div>
   <div class="form-tips">
     <b>Log level</b> writes to the Node-RED console: <i>error</i> and <i>warn</i> for problems, <i>info</i> for connect/disconnect and unknown event codes, <i>debug</i> for everything the node receives and drops (old replayed events, keep-alives, pictures). Passwords are never logged.<br>
-    <b>Disabled</b> keeps this node disconnected, which frees the device's single event-stream slot for other clients.<br>
+    Untick <b>Enabled</b> to keep this node disconnected, which frees the device's single event-stream slot for other clients.<br>
     <b>Test connection</b> checks host, port and login with short requests (8 s timeout each). It does not use the event-stream slot.<br>
     Events older than "max event age" are dropped (the device replays its stored log on connect). 0 = no filter.
   </div>

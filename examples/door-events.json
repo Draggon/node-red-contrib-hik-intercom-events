@@ -1,4 +1,4 @@
-﻿[
+[
     {
         "id":  "ex_tab",
         "type":  "tab",
@@ -14,7 +14,7 @@
         "port":  "80",
         "https":  false,
         "maxAgeSec":  "60",
-        "disabled":  false,
+        "enabled":  true,
         "logLevel":  "warn"
     },
     {
@@ -143,3 +143,4 @@
                   ]
     }
 ]
+
