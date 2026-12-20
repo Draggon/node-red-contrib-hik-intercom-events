@@ -30,6 +30,20 @@ RED.nodes.registerType('hik-intercom-server', {
     if (node.callPollMs === undefined || node.callPollMs === '') $('#node-config-input-callPollMs').val(1000);
     if (node.readLog === undefined) $('#node-config-input-readLog').prop('checked', true);
     if (node.logPollMs === undefined || node.logPollMs === '') $('#node-config-input-logPollMs').val(3000);
+    // dependent fields: grey out what the current choice does not use
+    function syncDialog() {
+      var calls = $('#node-config-input-detectCalls').prop('checked');
+      var log = $('#node-config-input-readLog').prop('checked');
+      var after = $('#node-config-input-logAfterEvent').prop('checked');
+      $('#hik-row-callms').toggleClass('hik-off', !calls).find('input').prop('disabled', !calls);
+      $('#hik-row-after').toggleClass('hik-off', !log).find('input').prop('disabled', !log);
+      $('#hik-row-logms').toggleClass('hik-off', !log || after).find('input').prop('disabled', !log || after);
+      $('#hik-log-hint').text(!log ? 'Off: PIN, card and door-contact events are not reported.'
+        : after ? 'Checks the log right after each live event and once more 3 s later. Wrong PINs and unknown cards only show up when a later live event triggers a check.'
+        : 'Checks the log on a timer and reports every new entry, including wrong PINs and unknown cards. Entries the stream also reported (e.g. door lock open) are sent again from the log, marked source = "log".');
+    }
+    $('#node-config-input-detectCalls, #node-config-input-readLog, #node-config-input-logAfterEvent').on('change', syncDialog);
+    syncDialog();
     $('#hik-test-btn').on('click', function () {
       var $res = $('#hik-test-result').css('color', '').text('Testing...');
       var $btn = $(this).prop('disabled', true);
@@ -60,38 +74,57 @@ RED.nodes.registerType('hik-intercom-server', {
 });
 </script>
 
+<style>
+  .hik-dlg .hik-sec { font-weight: 600; margin: 18px 0 8px; padding-bottom: 4px; border-bottom: 1px solid #ccc; }
+  .hik-dlg .hik-sec:first-child { margin-top: 4px; }
+  .hik-dlg .hik-sec i { width: 18px; color: #888; }
+  .hik-dlg .form-row { display: flex; align-items: center; margin-bottom: 8px; }
+  .hik-dlg .form-row > label { width: 200px; flex: none; margin: 0; }
+  .hik-dlg .form-row > input[type=text], .hik-dlg .form-row > input[type=password], .hik-dlg .form-row > select { flex: 1; width: auto; min-width: 0; }
+  .hik-dlg .form-row > input[type=checkbox] { width: auto; margin: 0; }
+  .hik-dlg .form-row > input.hik-num { flex: none; width: 110px; }
+  .hik-dlg .hik-unit { margin-left: 8px; color: #888; font-size: 12px; }
+  .hik-dlg .hik-hint { margin: -4px 0 8px 200px; color: #888; font-size: 12px; line-height: 1.4; }
+  .hik-dlg .hik-off { opacity: .45; }
+  .hik-dlg #hik-test-row { margin-left: 200px; }
+  .hik-dlg #hik-test-result { margin-left: 12px; word-break: break-word; }
+</style>
 <script type="text/html" data-template-name="hik-intercom-server">
-  <div class="form-row"><label>Name</label><input type="text" id="node-config-input-name"></div>
-  <div class="form-row"><label>Host / IP</label><input type="text" id="node-config-input-host"></div>
-  <div class="form-row"><label>Port</label><input type="text" id="node-config-input-port"></div>
-  <div class="form-row"><label for="node-config-input-https">HTTPS</label><input type="checkbox" id="node-config-input-https" style="display:inline-block; width:auto; vertical-align:top; margin-top:8px"></div>
-  <div class="form-row"><label>User</label><input type="text" id="node-config-input-user"></div>
-  <div class="form-row"><label>Password</label><input type="password" id="node-config-input-password"></div>
-  <div class="form-row"><label>Max event age (s)</label><input type="text" id="node-config-input-maxAgeSec"></div>
-  <div class="form-row"><label for="node-config-input-logLevel">Log level</label><select id="node-config-input-logLevel" style="width:70%">
+<div class="hik-dlg">
+  <div class="hik-sec"><i class="fa fa-plug"></i>Connection</div>
+  <div class="form-row"><label for="node-config-input-name">Name</label><input type="text" id="node-config-input-name" placeholder="optional"></div>
+  <div class="form-row"><label for="node-config-input-host">Host / IP</label><input type="text" id="node-config-input-host"></div>
+  <div class="form-row"><label for="node-config-input-port">Port</label><input type="text" id="node-config-input-port"></div>
+  <div class="form-row"><label for="node-config-input-https">Use HTTPS</label><input type="checkbox" id="node-config-input-https"></div>
+  <div class="form-row"><label for="node-config-input-user">User</label><input type="text" id="node-config-input-user"></div>
+  <div class="form-row"><label for="node-config-input-password">Password</label><input type="password" id="node-config-input-password"></div>
+  <div class="form-row" id="hik-test-row"><button type="button" id="hik-test-btn" class="red-ui-button">Test connection</button><span id="hik-test-result"></span></div>
+
+  <div class="hik-sec"><i class="fa fa-bolt"></i>Live events (event stream)</div>
+  <div class="form-row"><label for="node-config-input-maxAgeSec">Ignore events older than</label><input type="text" class="hik-num" id="node-config-input-maxAgeSec"><span class="hik-unit">seconds (0 = keep all)</span></div>
+  <div class="hik-hint">The device replays its stored log when the stream connects. Older entries are dropped.</div>
+
+  <div class="hik-sec"><i class="fa fa-bell"></i>Calls</div>
+  <div class="form-row"><label for="node-config-input-detectCalls">Detect calls (ring)</label><input type="checkbox" id="node-config-input-detectCalls"></div>
+  <div class="form-row" id="hik-row-callms"><label for="node-config-input-callPollMs">Check call status every</label><input type="text" class="hik-num" id="node-config-input-callPollMs"><span class="hik-unit">ms (minimum 300)</span></div>
+  <div class="hik-hint">The call button is not on the event stream, so the call status is polled. Sends ring, callAnswered, callEnded and callMissed.</div>
+
+  <div class="hik-sec"><i class="fa fa-list"></i>Event log (PIN, card, door contact)</div>
+  <div class="form-row"><label for="node-config-input-readLog">Read the device event log</label><input type="checkbox" id="node-config-input-readLog"></div>
+  <div class="form-row" id="hik-row-after"><label for="node-config-input-logAfterEvent">Only after a live event</label><input type="checkbox" id="node-config-input-logAfterEvent"></div>
+  <div class="form-row" id="hik-row-logms"><label for="node-config-input-logPollMs">Check the log every</label><input type="text" class="hik-num" id="node-config-input-logPollMs"><span class="hik-unit">ms (minimum 1000)</span></div>
+  <div class="hik-hint" id="hik-log-hint"></div>
+
+  <div class="hik-sec"><i class="fa fa-cog"></i>General</div>
+  <div class="form-row"><label for="node-config-input-logLevel">Log level</label><select id="node-config-input-logLevel">
       <option value="off">Off</option>
       <option value="error">Error</option>
       <option value="warn">Warn</option>
       <option value="info">Info</option>
       <option value="debug">Debug</option>
-    </select>
-  </div>
-  <div class="form-row"><label for="node-config-input-detectCalls">Detect calls</label><input type="checkbox" id="node-config-input-detectCalls" style="display:inline-block; width:auto; vertical-align:top; margin-top:8px"></div>
-  <div class="form-row"><label>Check every (ms)</label><input type="text" id="node-config-input-callPollMs"></div>
-  <div class="form-row"><label for="node-config-input-readLog">Read event log</label><input type="checkbox" id="node-config-input-readLog" style="display:inline-block; width:auto; vertical-align:top; margin-top:8px"></div>
-  <div class="form-row"><label for="node-config-input-logAfterEvent">Only after event</label><input type="checkbox" id="node-config-input-logAfterEvent" style="display:inline-block; width:auto; vertical-align:top; margin-top:8px"></div>
-  <div class="form-row"><label>Check every (ms)</label><input type="text" id="node-config-input-logPollMs"></div>
-  <div class="form-row"><label for="node-config-input-enabled">Enabled</label><input type="checkbox" id="node-config-input-enabled" style="display:inline-block; width:auto; vertical-align:top; margin-top:8px"></div>
-  <div class="form-row">
-    <label>&nbsp;</label><button type="button" id="hik-test-btn" class="red-ui-button">Test connection</button>
-  </div>
-  <div class="form-row" id="hik-test-result" style="margin-left:100px; width:auto; word-break:break-word"></div>
-  <div class="form-tips">
-    <b>Log level</b> writes to the Node-RED console: <i>error</i> and <i>warn</i> for problems, <i>info</i> for connect/disconnect and unknown event codes, <i>debug</i> for everything the node receives and drops (old replayed events, keep-alives, pictures). Passwords are never logged.<br>
-    <b>Detect calls</b> checks the intercom's call status (idle / ring / onCall) every "Check every" ms (minimum 300) and sends <code>ring</code>, <code>callAnswered</code>, <code>callEnded</code> and <code>callMissed</code>. The call button is not reported by the event stream, so it has to be polled.<br>
-    <b>Read event log</b>: the live stream of this intercom does not report PIN, card, wrong-PIN, door-contact or door-closed events, so the device's own event log is searched (read-only) every "Check every" ms (minimum 1000) and every new log entry is sent once to the same output (<code>source = "log"</code>, with the person's name). Entries the stream also reported (e.g. door lock open) are sent from the log as well: nothing is filtered out. They arrive about 1 s late. <b>Only after event</b>: do not check periodically; check the log only after a live stream event (once at once, once 3 s later). Quieter, but events the stream never reports (wrong PIN, unknown card) only appear when a later live event triggers a check.<br>
-    Untick <b>Enabled</b> to keep this node disconnected, which frees the device's single event-stream slot for other clients.<br>
-    <b>Test connection</b> checks host, port and login with short requests (8 s timeout each). It does not use the event-stream slot.<br>
-    Events older than "max event age" are dropped (the device replays its stored log on connect). 0 = no filter.
-  </div>
+    </select></div>
+  <div class="hik-hint">Written to the Node-RED console. Debug shows everything received and dropped. Passwords are never logged.</div>
+  <div class="form-row"><label for="node-config-input-enabled">Enabled</label><input type="checkbox" id="node-config-input-enabled"></div>
+  <div class="hik-hint">Untick to disconnect and free the device's single stream slot for another client.</div>
+</div>
 </script>
