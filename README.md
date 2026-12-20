@@ -17,12 +17,31 @@ Restart Node-RED, add **Hik intercom events**, configure host/user/password.
 One message per live event: `msg.topic` / `msg.payload.action` (e.g. `validPin`), `label` (device text),
 `majorEventType`, `subEventType`, `raw`. Use a **switch** node on `msg.payload.action` to react to one kind of event.
 
+## Calls (ring detection)
+
+The call button is a SIP call that the event stream does not report, so the server config polls
+`GET /ISAPI/VideoIntercom/callStatus?format=json` (`idle` / `ring` / `onCall`) every "Check every" ms (default 1000, minimum 300;
+untick "Detect calls" to turn it off). Status changes come out of the same output as events:
+
+| `msg.payload.action` | when |
+|---|---|
+| `ring` | someone pressed the call button |
+| `callAnswered` | the call was picked up |
+| `callEnded` | an answered call ended |
+| `callMissed` | it rang and stopped without being answered |
+
+`msg.payload.state` / `previous` hold the new and old status, `msg.payload.source` is `callStatus`.
+The first reading after a deploy is only a baseline and sends nothing.
+
 ## Commands (input)
 
 Send to the node's input: `msg.openDoor = 1` (door number) unlocks a door, `msg.hangUp = true` stops ringing and
 ends/rejects the call. The result comes out of the same output (`msg.topic` = `openDoor`/`hangUp`,
 `msg.payload.command` = `true`, `msg.payload.ok`, `msg.payload.error`). Refused while the server is disabled.
 Opening a door is a physical action: wire this input only to flows you trust.
+
+`msg.capabilities = true` returns what the device supports (`msg.payload.supported`, `unsupported`, `flags`) from
+`GET /ISAPI/VideoIntercom/capabilities` (read-only).
 
 ISAPI calls: `PUT /ISAPI/VideoIntercom/remoteOpenDoor` (fallback `PUT /ISAPI/AccessControl/RemoteControl/door/N`);
 `DELETE /ISAPI/VideoIntercom/ring`, then `PUT /ISAPI/VideoIntercom/callSignal?format=json` with `hangUp` and `reject`.

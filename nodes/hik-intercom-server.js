@@ -15,6 +15,8 @@ module.exports = function (RED) {
     // 'enabled' is the checkbox. 'disabled' is the legacy flag of flows saved before 0.2.1: while it is
     // still true the node stays disabled (the editor fills 'enabled' with its default, so it can't win).
     node.enabled = config.disabled === true ? false : (config.enabled !== undefined ? !!config.enabled : true);
+    node.detectCalls = config.detectCalls === undefined ? true : !!config.detectCalls;
+    node.callPollMs = Math.max(300, parseInt(config.callPollMs, 10) || 1000);
 
     // Leveled logging (off < error < warn < info < debug). Info and debug lines go to the
     // Node-RED console via node.log, so they are visible whatever Node-RED's own log level is.
@@ -39,7 +41,61 @@ module.exports = function (RED) {
       node.state = s; bus.emit('state', s);
     };
 
+    // ---- call detection: poll /ISAPI/VideoIntercom/callStatus (idle | ring | onCall) ----
+    // The call button is a SIP call that the alertStream does not report, so it is polled.
+    // Transitions become events: idle->ring "ring", ->onCall "callAnswered",
+    // onCall->idle "callEnded", ring->idle "callMissed". The first reading is only a baseline.
+    const CALL_LABEL = { ring: 'Call: ringing', callAnswered: 'Call: answered', callEnded: 'Call: ended', callMissed: 'Call: missed (not answered)' };
+    let poll = null;
+    const connInfo = () => ({ host: node.host, port: node.port, https: node.https, timeoutMs: 5000,
+                              user: node.credentials.user, password: node.credentials.password });
+    function startPolling() {
+      if (poll || !node.enabled || !node.detectCalls) return;
+      const p = poll = { stopped: false, timer: null, last: null, fails: 0 };
+      node.logger.info(`call detection on: checking the call status every ${node.callPollMs} ms`);
+      const tick = async () => {
+        if (p.stopped) return;
+        let delay = node.callPollMs;
+        try {
+          const r = await commands.getCallStatus(connInfo());
+          if (p.stopped) return;
+          if (r.unsupported) {
+            node.logger.warn(`call detection stopped: the device does not offer the call status (${r.error})`);
+            stopPolling(); return;
+          }
+          if (!r.ok) throw new Error(r.error);
+          if (p.fails) { node.logger.info('call status check recovered'); p.fails = 0; }
+          onCallStatus(p, r.status);
+        } catch (e) {
+          if (p.stopped) return;
+          p.fails++;
+          if (p.fails === 1 || p.fails % 20 === 0) node.logger.warn(`call status check failed (${p.fails}x): ${e.code === 'ECONNREFUSED' ? 'connection refused' : e.message}`);
+          // one hiccup is retried at the normal pace (a short ring must not be missed); repeated failures back off
+          delay = p.fails < 2 ? node.callPollMs : Math.min(30000, node.callPollMs * p.fails);
+        }
+        if (!p.stopped) p.timer = setTimeout(tick, delay);
+      };
+      tick();
+    }
+    function stopPolling() {
+      if (!poll) return;
+      poll.stopped = true; clearTimeout(poll.timer); poll = null;
+      node.logger.debug('call detection stopped');
+    }
+    function onCallStatus(p, status) {
+      if (p.last === null) { p.last = status; node.logger.debug(`call status baseline: ${status}`); return; }
+      if (status === p.last) return;
+      const prev = p.last; p.last = status;
+      let action = null;
+      if (status === 'ring') action = 'ring';
+      else if (status === 'onCall') action = 'callAnswered';
+      else if (status === 'idle') action = prev === 'ring' ? 'callMissed' : 'callEnded';
+      node.logger.debug(`call status ${prev} -> ${status}${action ? ' => ' + action : ' (not mapped)'}`);
+      if (action) bus.emit('call', { action, label: CALL_LABEL[action], status, previous: prev, time: new Date().toISOString() });
+    }
+
     function open() {
+      startPolling();
       if (hik || !node.enabled) return;
       node.logger.info(`opening event stream to ${node.host}:${node.port}`);
       hik = new HikEvents({
@@ -53,19 +109,22 @@ module.exports = function (RED) {
       hik.start();
     }
     function close() {
+      stopPolling();
       if (hik) { node.logger.info('closing event stream'); hik.stop(); hik = null; }
     }
 
-    node.subscribe = (onEvent, onState) => {
+    node.subscribe = (onEvent, onState, onCall) => {
       bus.on('event', onEvent);
       bus.on('state', onState);
+      if (onCall) bus.on('call', onCall);
       node.logger.debug(`event node subscribed (${bus.listenerCount('event')} total)`);
       open();
       onState(node.state);
     };
-    node.unsubscribe = (onEvent, onState) => {
+    node.unsubscribe = (onEvent, onState, onCall) => {
       bus.removeListener('event', onEvent);
       bus.removeListener('state', onState);
+      if (onCall) bus.removeListener('call', onCall);
       node.logger.debug(`event node unsubscribed (${bus.listenerCount('event')} left)`);
       if (bus.listenerCount('event') === 0) { close(); if (node.enabled) node.state = 'disconnected'; }
     };
@@ -78,14 +137,16 @@ module.exports = function (RED) {
       else { close(); setState('disabled'); }
       return node.enabled;
     };
-    // Commands to the intercom (open door, hang up). Refused while the server is disabled.
+    // Commands to the intercom (open door, hang up, capabilities). Refused while the server is disabled.
     node.command = async (name, arg) => {
       if (!node.enabled) return { ok: false, error: 'server is disabled (enable it to send commands)' };
       const o = { host: node.host, port: node.port, https: node.https, timeoutMs: 8000,
                   user: node.credentials.user, password: node.credentials.password };
       node.logger.info(`command ${name}${arg !== undefined ? ' ' + arg : ''} -> ${node.host}:${node.port}`);
       try {
-        const r = name === 'openDoor' ? await commands.openDoor(o, arg) : await commands.hangUp(o);
+        const r = name === 'openDoor' ? await commands.openDoor(o, arg)
+          : name === 'capabilities' ? await commands.getCapabilities(o)
+          : await commands.hangUp(o);
         if (r.ok) node.logger.info(`command ${name} accepted${r.via ? ' via ' + r.via : ''}`);
         else node.logger.error(`command ${name} failed: ${r.error}`);
         return r;

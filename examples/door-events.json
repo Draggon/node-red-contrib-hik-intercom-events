@@ -4,7 +4,7 @@
         "type":  "tab",
         "label":  "Hik intercom events",
         "disabled":  false,
-        "info":  "Import, open the \u0027Hik intercom events\u0027 node\u0027s server, set host/user/password, press Test connection, then Deploy.\nEvents (and command results) come out of the node. The inject nodes send commands: open door 1 and hang up. Opening a door is a physical action - the first inject really unlocks it."
+        "info":  "Import, open the \u0027Hik intercom events\u0027 node\u0027s server, set host/user/password, press Test connection, then Deploy.\nEvents (and command results) come out of the node. The inject nodes send commands: open door 1 and hang up. Opening a door is a physical action - the first inject really unlocks it.\nCall detection: when someone presses the call button the node sends \u0027ring\u0027 (then callAnswered / callEnded / callMissed). The \u0027capabilities\u0027 inject lists what the device supports."
     },
     {
         "id":  "ex_server",
@@ -29,7 +29,8 @@
         "wires":  [
                       [
                           "ex_all",
-                          "ex_switch"
+                          "ex_switch",
+                          "ex_ringsw"
                       ]
                   ]
     },
@@ -141,6 +142,72 @@
                           "ex_events"
                       ]
                   ]
+    },
+    {
+        "id":  "ex_caps",
+        "type":  "inject",
+        "z":  "ex_tab",
+        "name":  "capabilities",
+        "props":  [
+                      {
+                          "vt":  "bool",
+                          "p":  "capabilities",
+                          "v":  "true"
+                      }
+                  ],
+        "repeat":  "",
+        "crontab":  "",
+        "once":  false,
+        "onceDelay":  0.1,
+        "topic":  "",
+        "x":  170,
+        "y":  300,
+        "wires":  [
+                      [
+                          "ex_events"
+                      ]
+                  ]
+    },
+    {
+        "id":  "ex_ringsw",
+        "type":  "switch",
+        "z":  "ex_tab",
+        "name":  "ring?",
+        "property":  "payload.action",
+        "propertyType":  "msg",
+        "rules":  [
+                      {
+                          "vt":  "str",
+                          "t":  "eq",
+                          "v":  "ring"
+                      }
+                  ],
+        "checkall":  "true",
+        "repair":  false,
+        "outputs":  1,
+        "x":  410,
+        "y":  210,
+        "wires":  [
+                      [
+                          "ex_ring"
+                      ]
+                  ]
+    },
+    {
+        "id":  "ex_ring",
+        "type":  "debug",
+        "z":  "ex_tab",
+        "name":  "ring",
+        "active":  true,
+        "tosidebar":  true,
+        "console":  false,
+        "tostatus":  true,
+        "complete":  "payload.label",
+        "targetType":  "msg",
+        "x":  600,
+        "y":  210,
+        "wires":  [
+
+                  ]
     }
 ]
-

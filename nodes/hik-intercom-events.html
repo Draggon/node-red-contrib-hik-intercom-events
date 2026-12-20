@@ -36,8 +36,10 @@ RED.nodes.registerType('hik-intercom-events', {
   <p>Receives live events from a Hikvision video intercom via ISAPI <code>alertStream</code>.</p>
   <h3>Output</h3>
   <p>One message per live event. <code>msg.topic</code> and <code>msg.payload.action</code> hold the decoded name (e.g. <code>validPin</code>), <code>msg.payload.label</code> the device's own text (e.g. "Authenticated via PIN"), plus <code>majorEventType</code>, <code>subEventType</code> and <code>raw</code>. To react to one kind of event, add a <b>switch</b> node on <code>msg.payload.action</code>.</p>
+  <h3>Calls</h3>
+  <p>With "Detect calls" on in the server config, the output also carries call events (<code>msg.payload.source = "callStatus"</code>): <code>ring</code> (someone pressed the call button), <code>callAnswered</code>, <code>callEnded</code> and <code>callMissed</code> (it rang but nobody answered). <code>msg.payload.state</code> is the new status and <code>previous</code> the old one.</p>
   <h3>Input: commands</h3>
-  <p>Send a message with <code>msg.openDoor = 1</code> (door number) to unlock a door, and/or <code>msg.hangUp = true</code> to end or reject a call. Commands are refused while the server is disabled.</p>
+  <p>Send a message with <code>msg.openDoor = 1</code> (door number) to unlock a door, and/or <code>msg.hangUp = true</code> to end or reject a call. <code>msg.capabilities = true</code> returns what the device supports: <code>msg.payload.supported</code> and <code>unsupported</code> (lists) and <code>flags</code> (name: true/false). Commands are refused while the server is disabled.</p>
   <p>The result comes out of the same output: <code>msg.topic</code> and <code>msg.payload.action</code> are <code>openDoor</code> or <code>hangUp</code>, <code>msg.payload.command</code> is <code>true</code>, <code>msg.payload.ok</code> is <code>true</code>/<code>false</code> and <code>msg.payload.error</code> explains a failure. Filter on <code>msg.payload.command</code> to separate results from events.</p>
   <p><b>Security:</b> opening a door is a physical action. Only wire this input to flows you trust.</p>
   <h3>Connect / disconnect</h3>
