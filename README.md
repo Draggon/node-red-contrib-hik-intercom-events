@@ -33,6 +33,16 @@ The device accepts only one event-stream client; the button on the node disconne
 The device replays its stored log on connect; events older than "max event age" (default 60 s) are dropped.
 Unknown codes appear as `unknown_MAJOR_SUB` - name them in `lib/codes.js`.
 
+## Check what your intercom supports (read-only)
+
+```
+HIK_HOST=192.168.x.x HIK_USER=admin HIK_PASS=... node lib/probe.js           # capabilities + call status
+HIK_HOST=192.168.x.x HIK_USER=admin HIK_PASS=... node lib/probe.js --watch   # also print call-status changes (idle/ring/onCall)
+```
+
+Sends GET requests only (nothing is unlocked or changed). Run it with `--watch` and press the call button to see whether
+`/ISAPI/VideoIntercom/callStatus` reports the ring on your model.
+
 ## Standalone CLI
 
 ```
