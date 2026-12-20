@@ -2,6 +2,7 @@ const { EventEmitter } = require('events');
 const { HikEvents } = require('../lib/hik-events');
 const { testConnection } = require('../lib/device-test');
 const { createLogger } = require('../lib/logger');
+const commands = require('../lib/commands');
 
 module.exports = function (RED) {
   function HikServer(config) {
@@ -74,6 +75,22 @@ module.exports = function (RED) {
       if (node.enabled) { setState('disconnected'); if (bus.listenerCount('event') > 0) open(); }
       else { close(); setState('disabled'); }
       return node.enabled;
+    };
+    // Commands to the intercom (open door, hang up). Refused while the server is disabled.
+    node.command = async (name, arg) => {
+      if (!node.enabled) return { ok: false, error: 'server is disabled (enable it to send commands)' };
+      const o = { host: node.host, port: node.port, https: node.https, timeoutMs: 8000,
+                  user: node.credentials.user, password: node.credentials.password };
+      node.logger.info(`command ${name}${arg !== undefined ? ' ' + arg : ''} -> ${node.host}:${node.port}`);
+      try {
+        const r = name === 'openDoor' ? await commands.openDoor(o, arg) : await commands.hangUp(o);
+        if (r.ok) node.logger.info(`command ${name} accepted${r.via ? ' via ' + r.via : ''}`);
+        else node.logger.error(`command ${name} failed: ${r.error}`);
+        return r;
+      } catch (e) {
+        node.logger.error(`command ${name} failed: ${e.code === 'ECONNREFUSED' ? 'connection refused' : e.message}`);
+        return { ok: false, error: e.message };
+      }
     };
     node.on('close', (done) => { close(); done(); });
   }

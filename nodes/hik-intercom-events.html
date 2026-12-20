@@ -7,9 +7,10 @@ RED.nodes.registerType('hik-intercom-events', {
     server: { value: '', type: 'hik-intercom-server', required: true },
     ignoreKeepalive: { value: true },
   },
-  inputs: 0,
+  inputs: 1,
   outputs: 1,
-  outputLabels: ['live events'],
+  inputLabels: 'commands (openDoor, hangUp)',
+  outputLabels: ['live events and command results'],
   icon: 'bridge.svg',
   label: function () { return this.name || 'Hik intercom events'; },
   // Button on the node: connect / disconnect without redeploying
@@ -35,6 +36,10 @@ RED.nodes.registerType('hik-intercom-events', {
   <p>Receives live events from a Hikvision video intercom via ISAPI <code>alertStream</code>.</p>
   <h3>Output</h3>
   <p>One message per live event. <code>msg.topic</code> and <code>msg.payload.action</code> hold the decoded name (e.g. <code>validPin</code>), <code>msg.payload.label</code> the device's own text (e.g. "Authenticated via PIN"), plus <code>majorEventType</code>, <code>subEventType</code> and <code>raw</code>. To react to one kind of event, add a <b>switch</b> node on <code>msg.payload.action</code>.</p>
+  <h3>Input: commands</h3>
+  <p>Send a message with <code>msg.openDoor = 1</code> (door number) to unlock a door, and/or <code>msg.hangUp = true</code> to end or reject a call. Commands are refused while the server is disabled.</p>
+  <p>The result comes out of the same output: <code>msg.topic</code> and <code>msg.payload.action</code> are <code>openDoor</code> or <code>hangUp</code>, <code>msg.payload.command</code> is <code>true</code>, <code>msg.payload.ok</code> is <code>true</code>/<code>false</code> and <code>msg.payload.error</code> explains a failure. Filter on <code>msg.payload.command</code> to separate results from events.</p>
+  <p><b>Security:</b> opening a door is a physical action. Only wire this input to flows you trust.</p>
   <h3>Connect / disconnect</h3>
   <p>The device accepts only <b>one</b> event-stream client. Click the button on the left edge of the node to disconnect (status "disabled") so another client, for example your PC, can connect. Click again to reconnect. No redeploy is needed. Tick "Disabled" in the server config to stay disconnected after a deploy or restart.</p>
   <p>Unknown codes come out as <code>unknown_MAJOR_SUB</code>; add names in <code>lib/codes.js</code>.</p>

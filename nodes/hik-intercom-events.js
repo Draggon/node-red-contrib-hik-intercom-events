@@ -39,6 +39,26 @@ module.exports = function (RED) {
       node.send(msg);
     };
 
+    // Input: msg.openDoor = <door number> and/or msg.hangUp = true. The result of each command
+    // is sent to the same output (msg.topic = "openDoor"/"hangUp", msg.payload.command = true).
+    node.on('input', async (msg, send, done) => {
+      send = send || ((m) => node.send(m));
+      const run = async (name, arg) => {
+        const r = await srv.command(name, arg);
+        node.status(r.ok ? { fill: 'green', shape: 'dot', text: `${name} ok` } : { fill: 'red', shape: 'dot', text: `${name} failed` });
+        setTimeout(() => onState(srv.state), 3000);
+        send(Object.assign({}, msg, { topic: name, payload: Object.assign({ action: name, command: true, device: srv.name || srv.host }, r) }));
+        if (!r.ok) node.warn(`${name} failed: ${r.error}`);
+      };
+      try {
+        const has = (k) => Object.prototype.hasOwnProperty.call(msg, k);
+        if (has('openDoor')) await run('openDoor', msg.openDoor === true ? 1 : msg.openDoor);
+        if (has('hangUp') && msg.hangUp) await run('hangUp');
+        if (!has('openDoor') && !has('hangUp')) node.warn('input ignored: set msg.openDoor = <door number> or msg.hangUp = true');
+        done();
+      } catch (e) { done(e); }
+    });
+
     node.toggle = () => srv.setEnabled(!srv.enabled);
     srv.subscribe(onEvent, onState);
     node.on('close', (done) => { srv.unsubscribe(onEvent, onState); done(); });
