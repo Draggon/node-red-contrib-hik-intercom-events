@@ -54,7 +54,8 @@ module.exports = function (RED) {
     const connInfo = () => ({ host: node.host, port: node.port, https: node.https, timeoutMs: 5000,
                               user: node.credentials.user, password: node.credentials.password });
     function startPolling() {
-      if (poll || !node.enabled || !node.detectCalls) return;
+      if (poll) return;
+      if (!node.enabled || !node.detectCalls) { node.logger.debug(`call detection not started (${!node.enabled ? 'server disabled' : 'switched off in the settings'})`); return; }
       const p = poll = { stopped: false, timer: null, last: null, fails: 0 };
       node.logger.info(`call detection on: checking the call status every ${node.callPollMs} ms`);
       const tick = async () => {
@@ -73,9 +74,11 @@ module.exports = function (RED) {
         } catch (e) {
           if (p.stopped) return;
           p.fails++;
-          if (p.fails === 1 || p.fails % 20 === 0) node.logger.warn(`call status check failed (${p.fails}x): ${e.code === 'ECONNREFUSED' ? 'connection refused' : e.message}`);
+          const why = e.code === 'ECONNREFUSED' ? 'connection refused' : e.message;
           // one hiccup is retried at the normal pace (a short ring must not be missed); repeated failures back off
           delay = p.fails < 2 ? node.callPollMs : Math.min(30000, node.callPollMs * p.fails);
+          if (p.fails === 1 || p.fails % 20 === 0) node.logger.warn(`call status check failed (${p.fails}x): ${why}`);
+          else node.logger.debug(`call status check failed (${p.fails}x): ${why}; next try in ${delay} ms`);
         }
         if (!p.stopped) p.timer = setTimeout(tick, delay);
       };
@@ -102,7 +105,8 @@ module.exports = function (RED) {
     // the rest is in the device's log, which is searched read-only and merged into the same output.
     let logReader = null;
     function startLogReader() {
-      if (logReader || !node.enabled || !node.readLog) return;
+      if (logReader) return;
+      if (!node.enabled || !node.readLog) { node.logger.debug(`event log reading not started (${!node.enabled ? 'server disabled' : 'switched off in the settings'})`); return; }
       logReader = new LogReader({ o: connInfo(), logger: node.logger, intervalMs: node.logPollMs, afterEventOnly: node.logAfterEvent, onEvent: (e) => bus.emit('event', e) });
       logReader.start();
     }
@@ -167,6 +171,7 @@ module.exports = function (RED) {
         const r = name === 'openDoor' ? await commands.openDoor(o, arg)
           : name === 'capabilities' ? await commands.getCapabilities(o)
           : await commands.hangUp(o);
+        node.logger.debug(`command ${name} result: ${JSON.stringify(r).slice(0, 400)}`);
         if (r.ok) node.logger.info(`command ${name} accepted${r.via ? ' via ' + r.via : ''}`);
         else node.logger.error(`command ${name} failed: ${r.error}`);
         return r;

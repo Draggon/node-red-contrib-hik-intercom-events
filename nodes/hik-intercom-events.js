@@ -43,7 +43,7 @@ module.exports = function (RED) {
         if (ace.cardNo) msg.payload.cardNo = ace.cardNo;
         if (ace.doorNo !== undefined) msg.payload.doorNo = ace.doorNo;
       }
-      log.debug(`sending "${action}" to the output`);
+      log.debug(`sending "${action}" (${msg.payload.source}${msg.payload.name ? ', ' + msg.payload.name : ''}) to the output`);
       node.send(msg);
     };
 
