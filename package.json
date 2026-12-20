@@ -1,6 +1,6 @@
 {
   "name": "node-red-contrib-hik-intercom-events",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Live ISAPI alertStream events (valid PIN, door, call...) from Hikvision video intercoms such as DS-KV6124-WBE1",
   "keywords": ["node-red", "hikvision", "isapi", "intercom", "doorbell"],
   "license": "MIT",

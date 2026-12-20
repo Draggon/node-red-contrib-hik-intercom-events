@@ -1,4 +1,3 @@
-const { HikEvents } = require('../lib/hik-events');
 const codes = require('../lib/codes');
 
 module.exports = function (RED) {
@@ -8,33 +7,31 @@ module.exports = function (RED) {
     const srv = RED.nodes.getNode(config.server);
     if (!srv) { node.status({ fill: 'red', shape: 'ring', text: 'no server' }); return; }
 
-    const hik = new HikEvents({
-      host: srv.host, port: srv.port, https: srv.https,
-      user: srv.credentials.user, password: srv.credentials.password,
-      maxAgeSec: srv.maxAgeSec,
-    });
+    const onState = (s) => node.status(
+      s === 'connected' ? { fill: 'green', shape: 'dot', text: 'connected' }
+      : s === 'disabled' ? { fill: 'grey', shape: 'ring', text: 'disabled' }
+      : { fill: 'red', shape: 'ring', text: 'disconnected' });
 
-    hik.on('connected', () => node.status({ fill: 'green', shape: 'dot', text: 'connected' }));
-    hik.on('disconnected', () => node.status({ fill: 'red', shape: 'ring', text: 'disconnected' }));
-    hik.on('error', (e) => node.warn(e.message));
-
-    hik.on('event', (e) => {
+    const onEvent = (e) => {
       if (config.ignoreKeepalive && (e.type === 'videoloss' || e.type === 'heartBeat')) return;
       const ace = e.raw && e.raw.AccessControllerEvent;
       const major = ace ? ace.majorEventType : null;
       const sub = ace ? ace.subEventType : null;
-      const action = ace ? (codes[`${major}:${sub}`] || `unknown_${major}_${sub}`) : (e.type || 'unknown');
+      const known = ace ? codes[`${major}:${sub}`] : null;
+      const action = ace ? (known ? known.action : `unknown_${major}_${sub}`) : (e.type || 'unknown');
+      const label = known ? known.label : null;
       const msg = {
         topic: action,
-        payload: { action, eventType: e.type, state: e.state, channel: e.channel, time: e.time,
-                   majorEventType: major, subEventType: sub, raw: e.raw },
+        payload: { action, label, device: srv.name || srv.host, eventType: e.type, state: e.state,
+                   channel: e.channel, time: e.time, majorEventType: major, subEventType: sub, raw: e.raw },
       };
       // output 1: every live event, output 2: valid PIN only
       node.send([msg, action === 'validPin' ? RED.util.cloneMessage(msg) : null]);
-    });
+    };
 
-    hik.start();
-    node.on('close', (done) => { hik.stop(); done(); });
+    node.toggle = () => srv.setEnabled(!srv.enabled);
+    srv.subscribe(onEvent, onState);
+    node.on('close', (done) => { srv.unsubscribe(onEvent, onState); done(); });
   }
   RED.nodes.registerType('hik-intercom-events', HikEventsNode);
 };

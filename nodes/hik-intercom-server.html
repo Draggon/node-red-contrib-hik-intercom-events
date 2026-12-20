@@ -7,9 +7,36 @@ RED.nodes.registerType('hik-intercom-server', {
     port: { value: 80, validate: RED.validators.number() },
     https: { value: false },
     maxAgeSec: { value: 60, validate: RED.validators.number() },
+    disabled: { value: false },
   },
   credentials: { user: { type: 'text' }, password: { type: 'password' } },
-  label: function () { return this.name || this.host || 'Hikvision intercom'; },
+  label: function () { return (this.name || this.host || 'Hikvision intercom') + (this.disabled ? ' (disabled)' : ''); },
+  oneditprepare: function () {
+    var node = this;
+    $('#hik-test-btn').on('click', function () {
+      var $res = $('#hik-test-result').css('color', '').text('Testing...');
+      var $btn = $(this).prop('disabled', true);
+      $.ajax({
+        url: 'hik-intercom/test', type: 'POST', contentType: 'application/json', timeout: 15000,
+        data: JSON.stringify({
+          id: node.id,
+          host: $('#node-config-input-host').val().trim(),
+          port: $('#node-config-input-port').val(),
+          https: $('#node-config-input-https').prop('checked'),
+          user: $('#node-config-input-user').val(),
+          password: $('#node-config-input-password').val(),
+        }),
+      }).done(function (r) {
+        if (r.ok) {
+          $res.css('color', 'green').text('OK: ' + [r.model, r.name, 'fw ' + r.firmware].filter(Boolean).join(' / '));
+        } else {
+          $res.css('color', 'red').text('Failed: ' + r.error);
+        }
+      }).fail(function (xhr, status) {
+        $res.css('color', 'red').text('Failed: ' + (status === 'timeout' ? 'no answer from Node-RED' : xhr.statusText || status));
+      }).always(function () { $btn.prop('disabled', false); });
+    });
+  },
 });
 </script>
 
@@ -21,5 +48,14 @@ RED.nodes.registerType('hik-intercom-server', {
   <div class="form-row"><label>User</label><input type="text" id="node-config-input-user"></div>
   <div class="form-row"><label>Password</label><input type="password" id="node-config-input-password"></div>
   <div class="form-row"><label>Max event age (s)</label><input type="text" id="node-config-input-maxAgeSec"></div>
-  <div class="form-tips">Events older than "max event age" are dropped (the device replays its stored log on connect). 0 = no filter.</div>
+  <div class="form-row"><label>Disabled</label><input type="checkbox" id="node-config-input-disabled" style="width:auto"> <span>do not connect (frees the device for other clients)</span></div>
+  <div class="form-row">
+    <label>&nbsp;</label>
+    <button type="button" id="hik-test-btn" class="red-ui-button">Test connection</button>
+    <span id="hik-test-result" style="margin-left:8px"></span>
+  </div>
+  <div class="form-tips">
+    Test connection checks host, port and login with a short request (8 s timeout). It does not use the device's single event-stream slot.<br>
+    Events older than "max event age" are dropped (the device replays its stored log on connect). 0 = no filter.
+  </div>
 </script>

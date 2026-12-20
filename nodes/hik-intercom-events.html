@@ -12,6 +12,16 @@ RED.nodes.registerType('hik-intercom-events', {
   outputLabels: ['all live events', 'valid PIN'],
   icon: 'bridge.svg',
   label: function () { return this.name || 'Hik intercom events'; },
+  // Button on the node: connect / disconnect without redeploying
+  button: {
+    enabled: function () { return !this.changed; },
+    onclick: function () {
+      var node = this;
+      $.ajax({ url: 'hik-intercom/toggle/' + node.id, type: 'POST' })
+        .done(function (r) { RED.notify('Hikvision intercom: ' + (r.enabled ? 'connecting' : 'disconnected (disabled)'), r.enabled ? 'success' : 'warning'); })
+        .fail(function (xhr) { RED.notify('Toggle failed: ' + (xhr.status === 404 ? 'deploy the flow first' : xhr.statusText), 'error'); });
+    },
+  },
 });
 </script>
 
@@ -25,8 +35,10 @@ RED.nodes.registerType('hik-intercom-events', {
   <p>Receives live events from a Hikvision video intercom via ISAPI <code>alertStream</code>.</p>
   <h3>Outputs</h3>
   <ol class="node-ports">
-    <li>All live events. <code>msg.payload.action</code> is decoded (e.g. <code>validPin</code>), with <code>majorEventType</code>, <code>subEventType</code> and <code>raw</code>.</li>
+    <li>All live events. <code>msg.payload.action</code> and <code>label</code> are decoded (e.g. <code>validPin</code>, "Authenticated via PIN"), with <code>majorEventType</code>, <code>subEventType</code> and <code>raw</code>.</li>
     <li>Only valid PIN entries (major 5 / sub 181).</li>
   </ol>
+  <h3>Connect / disconnect</h3>
+  <p>The device accepts only <b>one</b> event-stream client. Click the button on the left edge of the node to disconnect (status "disabled") so another client, for example your PC, can connect. Click again to reconnect. No redeploy is needed. Tick "Disabled" in the server config to stay disconnected after a deploy or restart.</p>
   <p>Unknown codes come out as <code>unknown_MAJOR_SUB</code>; add names in <code>lib/codes.js</code>.</p>
 </script>
